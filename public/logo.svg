@@ -1,0 +1,55 @@
+<svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="200" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#4F8EF7"/>
+    </linearGradient>
+    <clipPath id="c">
+      <rect x="8" y="18" width="184" height="170" rx="26"/>
+    </clipPath>
+  </defs>
+
+  <!-- Calendar body -->
+  <rect x="8" y="18" width="184" height="170" rx="26" fill="url(#g)"/>
+  <!-- White inner area -->
+  <rect x="8" y="54" width="184" height="134" rx="0" fill="white" clip-path="url(#c)"/>
+  <!-- Binding rings -->
+  <rect x="52" y="6" width="22" height="30" rx="11" fill="url(#g)"/>
+  <rect x="126" y="6" width="22" height="30" rx="11" fill="url(#g)"/>
+
+  <!-- Grid squares row 1 -->
+  <rect x="16" y="62" width="36" height="24" rx="6" fill="#EDE9FE"/>
+  <rect x="58" y="62" width="36" height="24" rx="6" fill="#DBEAFE" opacity="0.7"/>
+  <rect x="100" y="62" width="36" height="24" rx="6" fill="#EDE9FE" opacity="0.5"/>
+  <rect x="148" y="62" width="36" height="24" rx="6" fill="#DBEAFE" opacity="0.4"/>
+  <!-- Grid squares row 2 -->
+  <rect x="16" y="92" width="36" height="24" rx="6" fill="#C4B5FD"/>
+  <rect x="58" y="92" width="36" height="24" rx="6" fill="#EDE9FE" opacity="0.4"/>
+  <rect x="100" y="92" width="36" height="24" rx="6" fill="#BAE6FD" opacity="0.8"/>
+  <rect x="148" y="92" width="36" height="24" rx="6" fill="#EDE9FE" opacity="0.3"/>
+  <!-- Grid squares row 3 -->
+  <rect x="16" y="122" width="36" height="24" rx="6" fill="#86EFAC" opacity="0.85"/>
+  <rect x="58" y="122" width="36" height="24" rx="6" fill="#EDE9FE" opacity="0.35"/>
+  <rect x="100" y="122" width="36" height="24" rx="6" fill="#FCA5A5" opacity="0.75"/>
+  <rect x="148" y="122" width="36" height="24" rx="6" fill="#FED7AA" opacity="0.85"/>
+  <!-- Grid squares row 4 -->
+  <rect x="16" y="152" width="36" height="24" rx="6" fill="#EDE9FE" opacity="0.3"/>
+  <rect x="58" y="152" width="36" height="24" rx="6" fill="#FDE68A" opacity="0.45"/>
+  <rect x="100" y="152" width="36" height="24" rx="6" fill="#EDE9FE" opacity="0.25"/>
+  <rect x="148" y="152" width="36" height="24" rx="6" fill="#DBEAFE" opacity="0.3"/>
+
+  <!-- Chat bubble white mask -->
+  <circle cx="100" cy="116" r="56" fill="white" opacity="0.92"/>
+  <!-- Chat bubble border -->
+  <circle cx="100" cy="116" r="48" stroke="url(#g)" stroke-width="4.5" fill="white"/>
+  <!-- Bubble tail -->
+  <path d="M64 158 Q72 146 84 150 Q74 162 64 158Z" fill="white"/>
+  <path d="M66 156 Q74 146 86 150" stroke="url(#g)" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+
+  <!-- Happy arc eyes -->
+  <path d="M80 111 Q86 103 92 111" stroke="#3730A3" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M108 111 Q114 103 120 111" stroke="#3730A3" stroke-width="4" stroke-linecap="round" fill="none"/>
+
+  <!-- 4-point sparkle -->
+  <path d="M143 70 L145.5 62 L148 70 L156 72.5 L148 75 L145.5 83 L143 75 L135 72.5 Z" fill="#A78BFA"/>
+</svg>

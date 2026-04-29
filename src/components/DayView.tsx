@@ -52,18 +52,20 @@ export default function DayView({
   useEffect(() => {
     if (!dragging) return;
 
-    const onMouseMove = (e: MouseEvent) => {
+    const computePos = (clientY: number) => {
       if (!columnRef.current) return;
       const rect = columnRef.current.getBoundingClientRect();
-      const relY = e.clientY - rect.top + (scrollRef.current?.scrollTop ?? 0);
+      const relY = clientY - rect.top + (scrollRef.current?.scrollTop ?? 0);
       const rawTop = relY - dragging.clickOffsetY;
       const snap = HOUR_HEIGHT / 4;
-      const snapped = Math.round(rawTop / snap) * snap;
-      const clamped = Math.max(0, Math.min(snapped, HOUR_HEIGHT * 24 - dragging.height));
+      const clamped = Math.max(0, Math.min(Math.round(rawTop / snap) * snap, HOUR_HEIGHT * 24 - dragging.height));
       setDragging(prev => prev ? { ...prev, currentTop: clamped } : null);
     };
 
-    const onMouseUp = () => {
+    const onMouseMove = (e: MouseEvent) => computePos(e.clientY);
+    const onTouchMove = (e: TouchEvent) => { e.preventDefault(); computePos(e.touches[0].clientY); };
+
+    const commitDrag = () => {
       if (!dragging) return;
       const minutes = (dragging.currentTop / HOUR_HEIGHT) * 60;
       const hours = Math.floor(minutes / 60);
@@ -83,12 +85,16 @@ export default function DayView({
     };
 
     document.addEventListener("mousemove", onMouseMove);
-    document.addEventListener("mouseup", onMouseUp);
+    document.addEventListener("mouseup", commitDrag);
+    document.addEventListener("touchmove", onTouchMove, { passive: false });
+    document.addEventListener("touchend", commitDrag);
     document.body.style.cursor = "grabbing";
     document.body.style.userSelect = "none";
     return () => {
       document.removeEventListener("mousemove", onMouseMove);
-      document.removeEventListener("mouseup", onMouseUp);
+      document.removeEventListener("mouseup", commitDrag);
+      document.removeEventListener("touchmove", onTouchMove);
+      document.removeEventListener("touchend", commitDrag);
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
     };

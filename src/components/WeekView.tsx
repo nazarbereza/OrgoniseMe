@@ -66,23 +66,24 @@ export default function WeekView({
   useEffect(() => {
     if (!dragging) return;
 
-    const onMouseMove = (e: MouseEvent) => {
+    const computePosition = (clientX: number, clientY: number) => {
       if (!gridRef.current) return;
       const gridRect = gridRef.current.getBoundingClientRect();
       const colWidth = gridRect.width / weekDays.length;
-      const relX = e.clientX - gridRect.left;
+      const relX = clientX - gridRect.left;
       const newDayIdx = Math.min(Math.max(Math.floor(relX / colWidth), 0), weekDays.length - 1);
-
-      const relY = e.clientY - gridRect.top + (scrollRef.current?.scrollTop ?? 0);
+      const relY = clientY - gridRect.top + (scrollRef.current?.scrollTop ?? 0);
       const rawTop = relY - dragging.clickOffsetY;
       const snap = HOUR_HEIGHT / 4;
       const snappedTop = Math.round(rawTop / snap) * snap;
       const clampedTop = Math.max(0, Math.min(snappedTop, HOUR_HEIGHT * 24 - dragging.height));
-
       setDragging(prev => prev ? { ...prev, currentTop: clampedTop, currentDayIdx: newDayIdx } : null);
     };
 
-    const onMouseUp = () => {
+    const onMouseMove = (e: MouseEvent) => computePosition(e.clientX, e.clientY);
+    const onTouchMove = (e: TouchEvent) => { e.preventDefault(); computePosition(e.touches[0].clientX, e.touches[0].clientY); };
+
+    const commitDrag = () => {
       if (!dragging) return;
       const minutes = (dragging.currentTop / HOUR_HEIGHT) * 60;
       const hours = Math.floor(minutes / 60);
@@ -103,12 +104,16 @@ export default function WeekView({
     };
 
     document.addEventListener("mousemove", onMouseMove);
-    document.addEventListener("mouseup", onMouseUp);
+    document.addEventListener("mouseup", commitDrag);
+    document.addEventListener("touchmove", onTouchMove, { passive: false });
+    document.addEventListener("touchend", commitDrag);
     document.body.style.cursor = "grabbing";
     document.body.style.userSelect = "none";
     return () => {
       document.removeEventListener("mousemove", onMouseMove);
-      document.removeEventListener("mouseup", onMouseUp);
+      document.removeEventListener("mouseup", commitDrag);
+      document.removeEventListener("touchmove", onTouchMove);
+      document.removeEventListener("touchend", commitDrag);
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
     };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   addMonths, subMonths, addWeeks, subWeeks,
   addDays, subDays, addYears, subYears,
@@ -15,6 +15,7 @@ import YearView from "@/components/YearView";
 import EventModal from "@/components/EventModal";
 import AIChat from "@/components/AIChat";
 import LoginPage from "@/components/LoginPage";
+import BottomNav from "@/components/BottomNav";
 
 import { CalendarEvent, CalendarView, ChatMessage, CalendarTag, DEFAULT_TAGS } from "@/types";
 import { generateId } from "@/lib/utils";
@@ -23,18 +24,18 @@ import { Sparkles } from "lucide-react";
 
 function EmptyState({ onOpenAI }: { onOpenAI: () => void }) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+    <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
       <div className="text-center px-8 py-10 max-w-sm pointer-events-auto">
         <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-violet-100 to-blue-100 flex items-center justify-center">
           <Sparkles className="w-8 h-8 text-violet-500" />
         </div>
         <h2 className="text-lg font-semibold text-gray-800 mb-2">Your calendar is empty</h2>
         <p className="text-sm text-gray-500 mb-5 leading-relaxed">
-          Let the AI assistant build your personalised schedule — just tell it what you have going on.
+          Let the AI assistant build your personalised schedule.
         </p>
         <button
           onClick={onOpenAI}
-          className="px-5 py-2.5 bg-gradient-to-r from-violet-500 to-blue-500 text-white text-sm font-medium rounded-xl hover:from-violet-600 hover:to-blue-600 transition-all shadow-md"
+          className="px-5 py-3 bg-gradient-to-r from-violet-500 to-blue-500 text-white text-sm font-semibold rounded-2xl hover:from-violet-600 hover:to-blue-600 transition-all shadow-lg"
         >
           Build My Schedule with AI
         </button>
@@ -60,14 +61,16 @@ export default function HomePage() {
   const [showToast, setShowToast] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
-  // Auth check on mount
+  // Swipe detection
+  const swipeTouchX = useRef(0);
+  const swipeTouchY = useRef(0);
+
   useEffect(() => {
     const u = getCurrentUser();
     setUser(u);
     setAuthChecked(true);
   }, []);
 
-  // Load user-specific data once user is known
   useEffect(() => {
     if (!user) return;
     try {
@@ -81,19 +84,16 @@ export default function HomePage() {
     setHydrated(true);
   }, [user]);
 
-  // Persist events
   useEffect(() => {
     if (!hydrated || !user) return;
     localStorage.setItem(`orgoniseme_events_${user.id}`, JSON.stringify(events));
   }, [events, hydrated, user]);
 
-  // Persist chat
   useEffect(() => {
     if (!hydrated || !user) return;
     localStorage.setItem(`orgoniseme_chat_${user.id}`, JSON.stringify(chatMessages));
   }, [chatMessages, hydrated, user]);
 
-  // Persist tags
   useEffect(() => {
     if (!hydrated || !user) return;
     localStorage.setItem(`orgoniseme_tags_${user.id}`, JSON.stringify(tags));
@@ -113,26 +113,38 @@ export default function HomePage() {
     setTags(DEFAULT_TAGS);
   };
 
-  // Navigation
   const handleNavigate = useCallback(
     (dir: "prev" | "next" | "today") => {
       if (dir === "today") { setCurrentDate(new Date()); return; }
-      const delta = dir === "next" ? 1 : -1;
-      setCurrentDate((prev) => {
-        if (view === "year")  return delta > 0 ? addYears(prev, 1)  : subYears(prev, 1);
-        if (view === "month") return delta > 0 ? addMonths(prev, 1) : subMonths(prev, 1);
-        if (view === "week")  return delta > 0 ? addWeeks(prev, 1)  : subWeeks(prev, 1);
-        return delta > 0 ? addDays(prev, 1) : subDays(prev, 1);
+      const d = dir === "next" ? 1 : -1;
+      setCurrentDate(prev => {
+        if (view === "year")  return d > 0 ? addYears(prev, 1)  : subYears(prev, 1);
+        if (view === "month") return d > 0 ? addMonths(prev, 1) : subMonths(prev, 1);
+        if (view === "week")  return d > 0 ? addWeeks(prev, 1)  : subWeeks(prev, 1);
+        return d > 0 ? addDays(prev, 1) : subDays(prev, 1);
       });
     },
     [view]
   );
 
-  // CRUD
+  // Swipe left = next, swipe right = prev
+  const onTouchStart = (e: React.TouchEvent) => {
+    swipeTouchX.current = e.touches[0].clientX;
+    swipeTouchY.current = e.touches[0].clientY;
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (showAIChat) return;
+    const dx = e.changedTouches[0].clientX - swipeTouchX.current;
+    const dy = e.changedTouches[0].clientY - swipeTouchY.current;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5 && view !== "year") {
+      handleNavigate(dx < 0 ? "next" : "prev");
+    }
+  };
+
   const handleSaveEvent = (eventData: CalendarEvent) => {
-    setEvents((prev) => {
-      const exists = prev.find((e) => e.id === eventData.id);
-      if (exists) return prev.map((e) => (e.id === eventData.id ? eventData : e));
+    setEvents(prev => {
+      const exists = prev.find(e => e.id === eventData.id);
+      if (exists) return prev.map(e => e.id === eventData.id ? eventData : e);
       return [...prev, eventData];
     });
     setShowEventModal(false);
@@ -141,14 +153,9 @@ export default function HomePage() {
   };
 
   const handleDeleteEvent = (id: string) => {
-    setEvents((prev) => prev.filter((e) => e.id !== id));
+    setEvents(prev => prev.filter(e => e.id !== id));
     setShowEventModal(false);
     setEditingEvent(null);
-  };
-
-  const handleDateClick = (date: Date) => {
-    setSelectedDate(date);
-    setCurrentDate(date);
   };
 
   const handleTimeSlotClick = (date: Date, hour: number) => {
@@ -159,38 +166,12 @@ export default function HomePage() {
     setShowEventModal(true);
   };
 
-  const handleEventClick = (event: CalendarEvent) => {
-    setEditingEvent(event);
-    setShowEventModal(true);
-  };
-
-  const handleNewEvent = () => {
-    setNewEventDate(new Date());
-    setEditingEvent(null);
-    setShowEventModal(true);
-  };
-
   const handleEventsGenerated = (newEvents: CalendarEvent[]) => {
-    setEvents((prev) => [
-      ...prev.filter((e) => !e.isAIGenerated),
-      ...newEvents.map((e) => ({
-        ...e,
-        id: e.id || generateId(),
-        isAIGenerated: true,
-      })),
+    setEvents(prev => [
+      ...prev.filter(e => !e.isAIGenerated),
+      ...newEvents.map(e => ({ ...e, id: e.id || generateId(), isAIGenerated: true })),
     ]);
     showToastMessage(`✓ ${newEvents.length} events added to your calendar`);
-  };
-
-  const handleSelectDate = (date: Date) => {
-    setCurrentDate(date);
-    setSelectedDate(date);
-  };
-
-  // Year view: click a month → go to that month view
-  const handleMonthClick = (date: Date) => {
-    setCurrentDate(date);
-    setView("month");
   };
 
   if (!authChecked) return null;
@@ -198,37 +179,45 @@ export default function HomePage() {
   if (!hydrated) return null;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-white">
-      <Sidebar
-        currentDate={currentDate}
-        userName={user.name}
-        onSelectDate={handleSelectDate}
-        onNewEvent={handleNewEvent}
-        onOpenAI={() => setShowAIChat(true)}
-        tags={tags}
-        onTagsChange={setTags}
-        onLogout={handleLogout}
-      />
+    <div className="flex flex-col h-[100dvh] overflow-hidden bg-white">
+      <div className="flex flex-1 overflow-hidden">
+        {/* Sidebar — desktop only */}
+        <div className="hidden md:flex">
+          <Sidebar
+            currentDate={currentDate}
+            userName={user.name}
+            onSelectDate={d => { setCurrentDate(d); setSelectedDate(d); }}
+            onNewEvent={() => { setNewEventDate(new Date()); setEditingEvent(null); setShowEventModal(true); }}
+            onOpenAI={() => setShowAIChat(true)}
+            tags={tags}
+            onTagsChange={setTags}
+            onLogout={handleLogout}
+          />
+        </div>
 
-      {/* Main calendar area */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <CalendarHeader
-          currentDate={currentDate}
-          view={view}
-          onNavigate={handleNavigate}
-          onViewChange={setView}
-          onOpenAI={() => setShowAIChat((v) => !v)}
-        />
+        {/* Main calendar area */}
+        <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+          <CalendarHeader
+            currentDate={currentDate}
+            view={view}
+            onNavigate={handleNavigate}
+            onViewChange={setView}
+            onOpenAI={() => setShowAIChat(v => !v)}
+          />
 
-        <div className="flex-1 overflow-hidden relative flex">
-          <div className="flex-1 overflow-hidden relative">
+          {/* Calendar content with swipe */}
+          <div
+            className="flex-1 overflow-hidden relative"
+            onTouchStart={onTouchStart}
+            onTouchEnd={onTouchEnd}
+          >
             {view === "month" && (
               <MonthView
                 currentDate={currentDate}
                 events={events}
                 selectedDate={selectedDate}
-                onDateClick={handleDateClick}
-                onEventClick={handleEventClick}
+                onDateClick={d => { setSelectedDate(d); setCurrentDate(d); }}
+                onEventClick={e => { setEditingEvent(e); setShowEventModal(true); }}
                 onEventUpdate={handleSaveEvent}
               />
             )}
@@ -237,7 +226,7 @@ export default function HomePage() {
                 currentDate={currentDate}
                 events={events}
                 onTimeSlotClick={handleTimeSlotClick}
-                onEventClick={handleEventClick}
+                onEventClick={e => { setEditingEvent(e); setShowEventModal(true); }}
                 onEventUpdate={handleSaveEvent}
               />
             )}
@@ -246,7 +235,7 @@ export default function HomePage() {
                 currentDate={currentDate}
                 events={events}
                 onTimeSlotClick={handleTimeSlotClick}
-                onEventClick={handleEventClick}
+                onEventClick={e => { setEditingEvent(e); setShowEventModal(true); }}
                 onEventUpdate={handleSaveEvent}
               />
             )}
@@ -254,7 +243,7 @@ export default function HomePage() {
               <YearView
                 currentDate={currentDate}
                 events={events}
-                onMonthClick={handleMonthClick}
+                onMonthClick={d => { setCurrentDate(d); setView("month"); }}
               />
             )}
 
@@ -262,20 +251,25 @@ export default function HomePage() {
               <EmptyState onOpenAI={() => setShowAIChat(true)} />
             )}
           </div>
-
-          {/* AI Chat panel */}
-          {showAIChat && (
-            <AIChat
-              messages={chatMessages}
-              onMessagesChange={
-                setChatMessages as (updater: ChatMessage[] | ((prev: ChatMessage[]) => ChatMessage[])) => void
-              }
-              onEventsGenerated={handleEventsGenerated}
-              onClose={() => setShowAIChat(false)}
-            />
-          )}
         </div>
+
+        {/* AI Chat — full-screen on mobile, side panel on desktop */}
+        {showAIChat && (
+          <AIChat
+            messages={chatMessages}
+            onMessagesChange={setChatMessages as (u: ChatMessage[] | ((p: ChatMessage[]) => ChatMessage[])) => void}
+            onEventsGenerated={handleEventsGenerated}
+            onClose={() => setShowAIChat(false)}
+          />
+        )}
       </div>
+
+      {/* Mobile bottom nav */}
+      <BottomNav
+        onNewEvent={() => { setNewEventDate(new Date()); setEditingEvent(null); setShowEventModal(true); }}
+        onOpenAI={() => setShowAIChat(v => !v)}
+        aiOpen={showAIChat}
+      />
 
       {/* Event Modal */}
       {showEventModal && (
@@ -285,18 +279,14 @@ export default function HomePage() {
           tags={tags}
           onSave={handleSaveEvent}
           onDelete={handleDeleteEvent}
-          onClose={() => {
-            setShowEventModal(false);
-            setEditingEvent(null);
-            setNewEventDate(null);
-          }}
+          onClose={() => { setShowEventModal(false); setEditingEvent(null); setNewEventDate(null); }}
         />
       )}
 
       {/* Toast */}
       {showToast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 fade-in">
-          <div className="px-5 py-3 bg-gray-900 text-white text-sm font-medium rounded-xl shadow-xl">
+        <div className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-50 fade-in">
+          <div className="px-5 py-3 bg-gray-900 text-white text-sm font-medium rounded-2xl shadow-xl">
             {showToast}
           </div>
         </div>
